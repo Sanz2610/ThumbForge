@@ -1,0 +1,9 @@
+/.tools/
+/target/
+/samples/
+/previews/
+/dist/
+*.psd
+*.psb
+*.ai
+*.eps
