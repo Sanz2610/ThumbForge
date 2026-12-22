@@ -25,7 +25,7 @@ Regenerate the Rust notices with:
 ```
 
 The result covers the direct dependencies listed in `Cargo.toml` (including
-`base64`, `image`, `libloading`, `memchr`, `windows` and `windows-core`) and all
+`base64`, `flate2`, `image`, `libloading`, `memchr`, `tiny-skia`, `windows` and `windows-core`) and all
 transitive dependencies in `Cargo.lock`. The generated file is included in the
 installer as `licenses\rust-notices.txt`.
 

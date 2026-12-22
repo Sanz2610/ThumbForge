@@ -1,6 +1,6 @@
 [package]
 name = "thumbforge"
-version = "0.5.0"
+version = "0.6.0"
 default-run = "thumbforge"
 edition = "2024"
 publish = false
@@ -11,6 +11,8 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 base64 = "0.22"
 memchr = "2.7"
+flate2 = "1"
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 libloading = "=0.8.5"
 windows-core = "0.58"
 windows = { version = "0.58", features = [

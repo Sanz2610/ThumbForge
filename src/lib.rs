@@ -3,8 +3,10 @@ use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 mod composite;
 mod eps;
+mod eps_vector;
 mod pdf;
 mod shell;
+mod zip;
 
 pub const DEFAULT_SIZE: u32 = 512;
 
@@ -100,7 +102,8 @@ fn photoshop(r: &mut (impl Read + Seek), size: u32) -> io::Result<Preview> {
             let compressed = u32::from_be_bytes(header[20..24].try_into().unwrap()) as u64;
             if header[..4] == 1u32.to_be_bytes() && compressed <= size - 28 {
                 let Ok(mut image) = block(r, compressed).and_then(|b| decode(&b)) else {
-                    return composite::read(r, version, end, requested);
+                    r.seek(SeekFrom::Start(next))?;
+                    continue;
                 };
                 if id == 1033 {
                     let mut rgb = image.into_rgb8();
@@ -216,7 +219,7 @@ pub fn extract_at(r: &mut (impl Read + Seek), size: u32) -> io::Result<Preview> 
     r.rewind()?;
     match take::<4>(r)? {
         sig if sig == *b"8BPS" => photoshop(r, size),
-        [0xc5, 0xd0, 0xd3, 0xc6] => eps::binary(r),
+        [0xc5, 0xd0, 0xd3, 0xc6] => eps::binary(r, size),
         [b'%', b'!', ..] | [b'%', b'P', b'D', b'F'] => {
             r.rewind()?;
             eps::scan(r, true, size)

@@ -92,7 +92,7 @@ fn indexed(b: &[u8]) -> Option<DynamicImage> {
     Some(img.into())
 }
 
-pub(super) fn binary(r: &mut (impl Read + Seek)) -> io::Result<Preview> {
+pub(super) fn binary(r: &mut (impl Read + Seek), size: u32) -> io::Result<Preview> {
     let header = take::<26>(r)?;
     let field = |i: usize| u32::from_le_bytes(header[i..i + 4].try_into().unwrap()) as u64;
     let (offset, len) = (field(16), field(20));
@@ -118,7 +118,7 @@ pub(super) fn binary(r: &mut (impl Read + Seek)) -> io::Result<Preview> {
         return Err(invalid("no supported EPS preview"));
     }
     r.seek(SeekFrom::Start(ps))?;
-    scan(&mut r.take(n), false, 0)
+    scan(&mut r.take(n), false, size)
 }
 
 pub(super) fn scan(r: &mut impl Read, pdf: bool, size: u32) -> io::Result<Preview> {
@@ -142,6 +142,9 @@ pub(super) fn scan(r: &mut impl Read, pdf: bool, size: u32) -> io::Result<Previe
                 return Err(invalid("AI PDF exceeds 32 MiB render limit"));
             }
             pdf::render(data, size)
+        }
+        Err(_) if data.starts_with(b"%!PS") && data.len() < MAX => {
+            crate::eps_vector::render(&data, size.clamp(1, 1024))
         }
         Err(e) => Err(e),
     }

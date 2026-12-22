@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$bin=Join-Path $env:LOCALAPPDATA 'Programs\ThumbForge\0.5.0'
+$bin=Join-Path $env:LOCALAPPDATA 'Programs\ThumbForge\0.6.0'
 $cache=Join-Path $bin 'cache.exe'
 $folder=Join-Path $PSScriptRoot ('..\target\shell-'+[guid]::NewGuid().ToString('N'))
 $dir=(New-Item -ItemType Directory -Path $folder -Force).FullName
@@ -30,4 +30,24 @@ foreach($mode in 'refresh','status'){
     $result=& $cache $mode $dir --size 256
     $result
     if($LASTEXITCODE -ne 0 -or $result -match 'not cached' -or !($result -match '4 ok, 0 failed') -or @($result -match '256x128').Count -ne 3 -or !($result -match '256x256')){throw "$mode failed"}
+}
+[IO.File]::WriteAllText("$dir\vector.eps","%!PS-Adobe-3.0 EPSF-3.0`n%%BoundingBox: 0 0 120 40`n1 0 0 setrgbcolor 0 0 120 40 rectfill`nshowpage`n")
+# A small zlib-compressed, inverted CMYK PSD with a 4:1 aspect ratio.
+$plain=[byte[]](@(255)*4+@(0)*8+@(255)*4)
+$buf=[IO.MemoryStream]::new()
+$deflate=[IO.Compression.DeflateStream]::new($buf,[IO.Compression.CompressionMode]::Compress,$true)
+$deflate.Write($plain,0,$plain.Length)
+$deflate.Dispose()
+$a=1
+$b=0
+foreach($v in $plain){$a=($a+$v)%65521;$b=($b+$a)%65521}
+$trailer=[byte[]](($b -shr 8),($b -band 255),($a -shr 8),($a -band 255))
+[byte[]]$header=[Text.Encoding]::ASCII.GetBytes('8BPS')+[byte[]](0,1,0,0,0,0,0,0,0,4,0,0,0,1,0,0,0,4,0,8,0,4)+[byte[]]::new(12)+[byte[]](0,2,120,156)
+[IO.File]::WriteAllBytes("$dir\zip.psd",$header+$buf.ToArray()+$trailer)
+$buf.Dispose()
+foreach($mode in 'refresh','status'){
+    # Windows rounds 192 px requests up to the 256 px cache bucket.
+    $result=& $cache $mode "$dir\zip.psd" "$dir\vector.eps" --size 256
+    $result
+    if($LASTEXITCODE -ne 0 -or !($result -match 'zip\.psd .*256x64') -or !($result -match 'vector\.eps .*256x85') -or !($result -match '2 ok, 0 failed')){throw "$mode of additional formats failed"}
 }

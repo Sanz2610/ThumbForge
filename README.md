@@ -10,6 +10,8 @@ Run the installer, then open a folder in File Explorer and choose **Large icons*
 
 If you still see an old preview, open **ThumbForge Manager** from Start, choose the folder and click **Refresh thumbnails**.
 
-Some files have no usable preview. EPS files need an embedded image. The installer is unsigned, so Windows may show a warning.
+Most EPS files use an embedded image. ThumbForge can also draw simple paths and shapes. Complex EPS files without a preview may still show an icon.
+
+The installer is unsigned, so Windows may show a warning.
 
 [Build instructions](BUILD.md) · [Third-party software](THIRD_PARTY.md)

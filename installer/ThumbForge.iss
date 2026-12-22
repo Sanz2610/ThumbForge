@@ -1,4 +1,4 @@
-#define Ver "0.5.0"
+#define Ver "0.6.0"
 #define Provider "{594AD93A-9CDE-4B4F-82B2-01D7A2B55812}"
 #define Handler "{E357FCCD-A995-4576-B01F-234630154E96}"
 [Setup]

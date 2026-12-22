@@ -39,7 +39,7 @@ function Widget($type,$text,$x,$y,$w,$h) {
 
 $brand = Widget PictureBox '' 24 16 40 40
 $brand.Image=[Drawing.Icon]::new((Join-Path $scriptDir 'assets\ThumbForge.ico'),40,40).ToBitmap()
-$title = Widget Label 'ThumbForge 0.5' 72 15 300 42
+$title = Widget Label 'ThumbForge 0.6' 72 15 300 42
 $title.Font = [Drawing.Font]::new('Segoe UI Semibold',20)
 $null = Widget Label 'PSD   /   PSB   /   AI   /   EPS' 520 29 215 26
 $path = Widget TextBox '' 25 73 565 28
@@ -62,11 +62,11 @@ $log.WordWrap=$false
 $log.BackColor=[Drawing.Color]::White
 $open = Widget Button 'Open exported images' 25 506 170 36
 $open.Enabled=$false
-$cancel = Widget Button 'Stop after this file' 565 506 170 36
+$cancel = Widget Button 'Stop after batch' 565 506 170 36
 $cancel.Enabled=$false
 
 $timer = New-Object Windows.Forms.Timer
-$timer.Interval=80
+$timer.Interval=32
 $state=@{proc=$null;paused=$false;stop=$false;output='';size=512}
 $actions=@($preview,$status,$refresh)
 foreach($b in $actions){$b.Enabled=$false}
@@ -148,12 +148,18 @@ function TickBatch {
             return
         }
         $msg=$state.stdout.Result+$state.stderr.Result
-        if($state.proc.ExitCode -ne 0){$state.errors++}
+        if($state.proc.ExitCode -ne 0){
+            if($state.mode -ne 'preview' -and $msg -match 'summary: \d+ ok, (\d+) failed,'){
+                $state.errors+=[int]$Matches[1]
+            }else{
+                $state.errors+=$state.count
+            }
+        }
         $state.proc.Dispose()
         $state.proc=$null
         if($log.TextLength -gt 100000){$log.Clear()}
         $log.AppendText($msg.Trim()+"`r`n")
-        $state.i++
+        $state.i+=$state.count
         $progress.Value=$state.i
     }
     $summary.Text="$($state.i) / $($state.files.Count)   •   Errors: $($state.errors)"
@@ -166,6 +172,7 @@ function TickBatch {
     }
     if($state.paused){return}
     $file=$state.files[$state.i]
+    $state.count=1
     $info=New-Object Diagnostics.ProcessStartInfo
     $info.UseShellExecute=$false
     $info.CreateNoWindow=$true
@@ -176,7 +183,17 @@ function TickBatch {
         $info.Arguments='--out "'+$state.output+'" "'+$file.FullName+'"'
     }else{
         $info.FileName=$cacheExe
-        $info.Arguments=$state.mode+' "'+$file.FullName+'" --size '+$state.size
+        # Reuse COM initialization across short batches. Keep the command
+        # line below the Windows limit even for long Unicode filenames.
+        $argsText=$state.mode+' --size '+$state.size+' -- "'+$file.FullName+'"'
+        $limit=if($state.mode -eq 'status'){64}else{8}
+        while($state.count -lt $limit -and $state.i+$state.count -lt $state.files.Count){
+            $extra=' "'+$state.files[$state.i+$state.count].FullName+'"'
+            if($argsText.Length+$extra.Length -gt 30000){break}
+            $argsText+=$extra
+            $state.count++
+        }
+        $info.Arguments=$argsText
     }
     try {
         $state.started=[DateTime]::UtcNow
@@ -194,7 +211,7 @@ $app.Add_FormClosing({
     if($timer.Enabled){
         $state.stop=$true
         $eventArgs.Cancel=$true
-        $summary.Text='Stopping. Close the window after the current file finishes.'
+        $summary.Text='Stopping. Close the window after the current batch finishes.'
     }
 })
 $preview.Add_Click({StartBatch preview})
@@ -224,6 +241,14 @@ if($SelfTest){
         if($state.proc -and !$state.proc.WaitForExit(10000)){throw 'Timeout'}
     }
     if(!$open.Enabled -or $state.errors -ne 1 -or $state.i -ne 2 -or !(Test-Path -LiteralPath (Join-Path $state.output 'bản thử.eps.png'))){throw $log.Text}
+    $summary.Text
+    StartBatch status
+    if(!$timer.Enabled){throw $summary.Text}
+    $timer.Stop()
+    TickBatch
+    if($state.count -ne 2 -or !$state.proc.WaitForExit(10000)){throw 'Cache batch failed'}
+    TickBatch
+    if($state.errors -or $state.i -ne 2 -or $log.Text -notmatch 'summary: 2 ok, 0 failed'){throw $log.Text}
     $summary.Text
 }else{
     [void]$app.ShowDialog()

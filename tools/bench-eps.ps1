@@ -2,6 +2,7 @@ param([Parameter(Mandatory=$true)][string]$Folder,
       [Parameter(Mandatory=$true)][string]$Engine,
       [ValidateRange(1,20)][int]$Runs=3)
 $ErrorActionPreference='Stop'
+if(!(Test-Path -LiteralPath $Folder -PathType Container)){throw 'EPS folder is unavailable. Check the drive and folder path.'}
 $files=@(Get-ChildItem -LiteralPath $Folder -File -Filter '*.eps' | Where-Object { !($_.Attributes -band 0x541400) })
 if(!$files.Count){throw 'No local EPS files'}
 for($i=1;$i -le $Runs;$i++){

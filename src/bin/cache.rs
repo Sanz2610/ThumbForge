@@ -63,7 +63,7 @@ const USAGE: &str = "\
 ThumbForge cache - inspect or request thumbnails through the active Windows thumbnail provider
 
 USAGE:
-    cache <status|warm|refresh> <file|folder> [--size <px>]
+    cache <status|warm|refresh> <file|folder> [more files...] [--size <px>]
 
 COMMANDS:
     status     Query the Windows thumbnail cache only (WTS_INCACHEONLY, no extraction)
@@ -107,7 +107,7 @@ impl Command {
 
 struct Cli {
     command: Command,
-    path: PathBuf,
+    paths: Vec<PathBuf>,
     size: u32,
 }
 
@@ -189,7 +189,7 @@ fn parse_args(args: Vec<OsString>) -> Result<Parsed, String> {
         }
     };
 
-    let mut path: Option<OsString> = None;
+    let mut paths = Vec::new();
     let mut size = thumbforge::DEFAULT_SIZE;
     let mut parse_options = true;
     while let Some(arg) = args.next() {
@@ -218,18 +218,15 @@ fn parse_args(args: Vec<OsString>) -> Result<Parsed, String> {
                 }
             }
         }
-        if path.is_some() {
-            return Err("expected exactly one file or folder path".to_string());
-        }
-        path = Some(arg);
+        paths.push(PathBuf::from(arg));
     }
 
-    let Some(path) = path else {
+    if paths.is_empty() {
         return Err("missing file or folder path".to_string());
     };
     Ok(Parsed::Run(Cli {
         command,
-        path: PathBuf::from(path),
+        paths,
         size,
     }))
 }
@@ -320,7 +317,7 @@ fn scan_input(path: &Path) -> Result<Scan, String> {
             if extension_of(&entry_path).is_none() {
                 continue;
             }
-            let meta = match fs::symlink_metadata(&entry_path) {
+            let meta = match entry.metadata() {
                 Ok(meta) => meta,
                 Err(e) => {
                     scan.errors
@@ -354,13 +351,17 @@ fn scan_input(path: &Path) -> Result<Scan, String> {
 }
 
 fn run(cli: Cli) -> u8 {
-    let scan = match scan_input(&cli.path) {
-        Ok(scan) => scan,
-        Err(message) => {
-            eprintln!("error: {message}");
-            return 1;
+    let mut scan = Scan::default();
+    for path in &cli.paths {
+        match scan_input(path) {
+            Ok(mut part) => {
+                scan.files.append(&mut part.files);
+                scan.skipped.append(&mut part.skipped);
+                scan.errors.append(&mut part.errors);
+            }
+            Err(message) => scan.errors.push(message),
         }
-    };
+    }
 
     for (path, reason) in &scan.skipped {
         eprintln!("skipped: {} ({reason})", path.display());
@@ -372,7 +373,7 @@ fn run(cli: Cli) -> u8 {
     if scan.files.is_empty() {
         println!(
             "No eligible .psd, .psb, .ai, or .eps files in {}",
-            cli.path.display()
+            cli.paths[0].display()
         );
         println!(
             "summary: 0 ok, {} failed, {} skipped",
