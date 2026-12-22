@@ -18,6 +18,11 @@ The two versions completed different amounts of work. The runs did not
 control OS file caching and do not measure Explorer latency. The peak is
 sampled by the CLI after each successful export.
 
+After the in-place upgrade, Windows IThumbnailCache returned a new thumbnail
+for each of the 12 EPS files at a requested size of 256 px. A subsequent
+cache-only query returned all 12. All 15 Rust release tests passed, along
+with the four-format Shell smoke test and the Manager self-test.
+
 ## Reproduction
 
 See [BUILD.md](BUILD.md) for commands. Tests use synthetic data for PSD/PSB,

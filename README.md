@@ -4,7 +4,7 @@
 
 View PSD, PSB, AI and EPS thumbnails in Windows File Explorer.
 
-**[Download ThumbForge for Windows x64](https://github.com/Sanz2610/ThumbForge/releases/latest/download/ThumbForge-Setup-x64.exe)** · [Release notes](https://github.com/Sanz2610/ThumbForge/releases/latest)
+**[Download ThumbForge for Windows x64](https://github.com/Sanz2610/ThumbForge/releases/latest/download/ThumbForge-Setup-x64.exe)** · [Website](https://sanz2610.github.io/ThumbForge/) · [Release notes](https://github.com/Sanz2610/ThumbForge/releases/latest)
 
 Run the installer, then open a folder in File Explorer and choose **Large icons**. Thumbnails appear as you browse. Your default apps stay the same.
 
